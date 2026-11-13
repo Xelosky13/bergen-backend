@@ -56,4 +56,7 @@ public class ProductoDTO {
     private Boolean activo;
 
     private LocalDateTime fechaCreacion;
+
+    // URL de la imagen principal del producto
+    private String imagenPrincipal;
 }

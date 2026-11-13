@@ -23,6 +23,7 @@ import com.bergenperfumes.bergen_backend.model.Producto;
 import com.bergenperfumes.bergen_backend.repository.CategoriaRepository;
 import com.bergenperfumes.bergen_backend.repository.MarcaRepository;
 import com.bergenperfumes.bergen_backend.repository.ProductoRepository;
+import com.bergenperfumes.bergen_backend.repository.ImagenRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ProductoServiceTest {
@@ -35,6 +36,9 @@ class ProductoServiceTest {
 
         @Mock
         private MarcaRepository marcaRepository;
+        
+        @Mock
+        private ImagenRepository imagenRepository;
 
         @InjectMocks
         private ProductoService productoService;
