@@ -1,0 +1,348 @@
+
+package com.bergenperfumes.bergen_backend.service;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bergenperfumes.bergen_backend.dto.CarritoDTO;
+import com.bergenperfumes.bergen_backend.dto.CarritoItemDTO;
+import com.bergenperfumes.bergen_backend.exception.NotFoundException;
+import com.bergenperfumes.bergen_backend.model.Carrito;
+import com.bergenperfumes.bergen_backend.model.CarritoItem;
+import com.bergenperfumes.bergen_backend.model.Imagen;
+import com.bergenperfumes.bergen_backend.model.Producto;
+import com.bergenperfumes.bergen_backend.model.Usuario;
+import com.bergenperfumes.bergen_backend.repository.CarritoItemRepository;
+import com.bergenperfumes.bergen_backend.repository.CarritoRepository;
+import com.bergenperfumes.bergen_backend.repository.ImagenRepository;
+import com.bergenperfumes.bergen_backend.repository.ProductoRepository;
+import com.bergenperfumes.bergen_backend.repository.UsuarioRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CarritoService {
+
+    private final CarritoRepository carritoRepository;
+    private final CarritoItemRepository carritoItemRepository;
+    private final ProductoRepository productoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final ImagenRepository imagenRepository;
+
+    // Consultar carrito
+    @Transactional(readOnly = true)
+    public CarritoDTO obtenerCarrito(Long idUsuario) {
+        log.info("Consultando carrito del usuario: {}", idUsuario);
+
+        Carrito carrito = carritoRepository
+                .findByUsuario_IdUsuario(idUsuario)
+                .orElse(null);
+
+        if (carrito == null) {
+            return new CarritoDTO(
+                    null,
+                    List.of(),
+                    0,
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO
+            );
+        }
+
+        return convertirADTO(carrito);
+    }
+
+    // Agregar producto
+    @Transactional
+    public CarritoDTO agregarProducto(
+            Long idUsuario,
+            Long idProducto,
+            Integer cantidad
+    ) {
+        log.info("Agregando producto {} al carrito", idProducto);
+
+        validarCantidad(cantidad);
+
+        Producto producto = buscarProductoDisponible(idProducto);
+
+        Carrito carrito = obtenerOCrearCarrito(idUsuario);
+
+        CarritoItem item = carritoItemRepository
+                .findByCarrito_IdCarritoAndProducto_IdProducto(
+                        carrito.getIdCarrito(),
+                        idProducto
+                )
+                .orElse(null);
+
+        int cantidadActual = item != null
+                ? item.getCantidad()
+                : 0;
+
+        long cantidadFinal = (long) cantidadActual + cantidad;
+
+        validarStock(producto, cantidadFinal);
+
+        if (item == null) {
+            item = new CarritoItem();
+            item.setCarrito(carrito);
+            item.setProducto(producto);
+        }
+
+        item.setCantidad((int) cantidadFinal);
+
+        carritoItemRepository.save(item);
+
+        actualizarFecha(carrito);
+
+        return convertirADTO(carrito);
+    }
+
+    // Modificar cantidad
+    @Transactional
+    public CarritoDTO cambiarCantidad(
+            Long idUsuario,
+            Long idProducto,
+            Integer cantidad
+    ) {
+        log.info("Modificando cantidad del producto {}", idProducto);
+
+        validarCantidad(cantidad);
+
+        Carrito carrito = buscarCarrito(idUsuario);
+
+        CarritoItem item = buscarItem(
+                carrito.getIdCarrito(),
+                idProducto
+        );
+
+        Producto producto = buscarProductoDisponible(idProducto);
+
+        validarStock(producto, cantidad);
+
+        item.setCantidad(cantidad);
+
+        carritoItemRepository.save(item);
+
+        actualizarFecha(carrito);
+
+        return convertirADTO(carrito);
+    }
+
+    // Eliminar producto
+    @Transactional
+    public CarritoDTO eliminarProducto(
+            Long idUsuario,
+            Long idProducto
+    ) {
+        log.info("Eliminando producto {} del carrito", idProducto);
+
+        Carrito carrito = buscarCarrito(idUsuario);
+
+        CarritoItem item = buscarItem(
+                carrito.getIdCarrito(),
+                idProducto
+        );
+
+        carritoItemRepository.delete(item);
+        carritoItemRepository.flush();
+
+        actualizarFecha(carrito);
+
+        return convertirADTO(carrito);
+    }
+
+    // Vaciar carrito
+    @Transactional
+    public CarritoDTO vaciarCarrito(Long idUsuario) {
+        log.info("Vaciando carrito del usuario: {}", idUsuario);
+
+        Carrito carrito = buscarCarrito(idUsuario);
+
+        List<CarritoItem> items = carritoItemRepository
+                .findByCarrito_IdCarrito(carrito.getIdCarrito());
+
+        carritoItemRepository.deleteAll(items);
+        carritoItemRepository.flush();
+
+        actualizarFecha(carrito);
+
+        return convertirADTO(carrito);
+    }
+
+    // Buscar o crear carrito
+    private Carrito obtenerOCrearCarrito(Long idUsuario) {
+
+        return carritoRepository
+                .findByUsuario_IdUsuario(idUsuario)
+                .orElseGet(() -> {
+
+                    Usuario usuario = usuarioRepository
+                            .findById(idUsuario)
+                            .orElseThrow(() ->
+                                    new NotFoundException(
+                                            "Usuario no encontrado: " + idUsuario
+                                    )
+                            );
+
+                    Carrito carrito = new Carrito();
+                    carrito.setUsuario(usuario);
+
+                    return carritoRepository.save(carrito);
+                });
+    }
+
+    // Buscar carrito existente
+    private Carrito buscarCarrito(Long idUsuario) {
+
+        return carritoRepository
+                .findByUsuario_IdUsuario(idUsuario)
+                .orElseThrow(() ->
+                        new NotFoundException(
+                                "Carrito no encontrado para el usuario: "
+                                        + idUsuario
+                        )
+                );
+    }
+
+    // Buscar producto activo y disponible
+    private Producto buscarProductoDisponible(Long idProducto) {
+
+        Producto producto = productoRepository
+                .findById(idProducto)
+                .orElseThrow(() ->
+                        new NotFoundException(
+                                "Producto no encontrado: " + idProducto
+                        )
+                );
+
+        if (!Boolean.TRUE.equals(producto.getActivo())) {
+            throw new IllegalArgumentException(
+                    "El producto no está disponible"
+            );
+        }
+
+        return producto;
+    }
+
+    // Buscar ítem
+    private CarritoItem buscarItem(
+            Long idCarrito,
+            Long idProducto
+    ) {
+
+        return carritoItemRepository
+                .findByCarrito_IdCarritoAndProducto_IdProducto(
+                        idCarrito,
+                        idProducto
+                )
+                .orElseThrow(() ->
+                        new NotFoundException(
+                                "El producto no existe en el carrito: "
+                                        + idProducto
+                        )
+                );
+    }
+
+    // Validaciones de negocio
+    private void validarCantidad(Integer cantidad) {
+
+        if (cantidad == null || cantidad < 1) {
+            throw new IllegalArgumentException(
+                    "La cantidad debe ser mayor a cero"
+            );
+        }
+    }
+
+    private void validarStock(
+            Producto producto,
+            long cantidad
+    ) {
+
+        if (producto.getStock() == null
+                || cantidad > producto.getStock()) {
+
+            throw new IllegalArgumentException(
+                    "Stock insuficiente para el producto: "
+                            + producto.getNombre()
+            );
+        }
+    }
+
+    // Actualizar fecha del carrito
+    private void actualizarFecha(Carrito carrito) {
+
+        carrito.setFechaActualizacion(LocalDateTime.now());
+
+        carritoRepository.save(carrito);
+    }
+
+    // Convertir carrito a DTO
+    private CarritoDTO convertirADTO(Carrito carrito) {
+
+        List<CarritoItem> items = carritoItemRepository
+                .findByCarrito_IdCarrito(carrito.getIdCarrito());
+
+        List<CarritoItemDTO> itemsDTO = items.stream()
+                .map(this::convertirItemADTO)
+                .toList();
+
+        int cantidadTotal = itemsDTO.stream()
+                .mapToInt(CarritoItemDTO::getCantidad)
+                .sum();
+
+        BigDecimal subtotal = itemsDTO.stream()
+                .map(CarritoItemDTO::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new CarritoDTO(
+                carrito.getIdCarrito(),
+                itemsDTO,
+                cantidadTotal,
+                subtotal,
+                subtotal
+        );
+    }
+
+    // Convertir ítem a DTO
+    private CarritoItemDTO convertirItemADTO(CarritoItem item) {
+
+        Producto producto = item.getProducto();
+
+        BigDecimal precio = producto.getPrecioOferta() != null
+                ? producto.getPrecioOferta()
+                : producto.getPrecio();
+
+        BigDecimal precioAnterior = producto.getPrecioOferta() != null
+                ? producto.getPrecio()
+                : null;
+
+        BigDecimal subtotal = precio.multiply(
+                BigDecimal.valueOf(item.getCantidad())
+        );
+
+        String imagen = imagenRepository
+                .findFirstByProducto_IdProductoAndPrincipalTrueOrderByOrdenAsc(
+                        producto.getIdProducto()
+                )
+                .map(Imagen::getUrl)
+                .orElse(null);
+
+        return new CarritoItemDTO(
+                producto.getIdProducto(),
+                producto.getNombre(),
+                producto.getMarca().getNombre(),
+                imagen,
+                precio,
+                precioAnterior,
+                producto.getStock(),
+                item.getCantidad(),
+                subtotal
+        );
+    }
+}
