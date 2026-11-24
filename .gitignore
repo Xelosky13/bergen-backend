@@ -1,6 +1,22 @@
+# Archivos generados por Maven
+target/
+
+# Archivos compilados de Java
+*.class
+
 # Configuraciones locales y credenciales
 .env
 .env.*
 !.env.example
 application-local.properties
 application-local.yml
+
+# Configuraciones de IDE
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+
+# Archivos de registro
+*.log
