@@ -1,4 +1,3 @@
-
 package com.bergenperfumes.bergen_backend.service;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,6 +85,7 @@ class CarritoServiceTest {
         assertNull(resultado.getIdCarrito());
         assertTrue(resultado.getItems().isEmpty());
         assertEquals(0, resultado.getCantidadTotal());
+
         assertEquals(
                 0,
                 resultado.getTotal().compareTo(BigDecimal.ZERO)
@@ -101,19 +101,26 @@ class CarritoServiceTest {
         when(carritoRepository.findByUsuario_IdUsuario(1L))
                 .thenReturn(Optional.of(carrito));
 
-        when(carritoItemRepository
-                .findByCarrito_IdCarritoAndProducto_IdProducto(10L, 12L))
-                .thenReturn(Optional.empty());
-
         when(carritoItemRepository.findByCarrito_IdCarrito(10L))
                 .thenReturn(List.of());
 
-        carritoService.agregarProducto(1L, 12L, 2);
+        when(imagenRepository
+                .findFirstByProducto_IdProductoAndPrincipalTrueOrderByOrdenAsc(12L))
+                .thenReturn(Optional.empty());
+
+        CarritoDTO resultado =
+                carritoService.agregarProducto(1L, 12L, 2);
 
         verify(carritoItemRepository).save(argThat(item ->
                 item.getProducto().getIdProducto().equals(12L)
                         && item.getCantidad() == 2
         ));
+
+        assertEquals(1, resultado.getItems().size());
+        assertEquals(2, resultado.getCantidadTotal());
+
+        verify(carritoItemRepository)
+                .findByCarrito_IdCarrito(10L);
     }
 
     @Test
@@ -130,17 +137,23 @@ class CarritoServiceTest {
         when(carritoRepository.findByUsuario_IdUsuario(1L))
                 .thenReturn(Optional.of(carrito));
 
-        when(carritoItemRepository
-                .findByCarrito_IdCarritoAndProducto_IdProducto(10L, 12L))
-                .thenReturn(Optional.of(item));
-
         when(carritoItemRepository.findByCarrito_IdCarrito(10L))
-                .thenReturn(List.of());
+                .thenReturn(List.of(item));
 
-        carritoService.agregarProducto(1L, 12L, 2);
+        when(imagenRepository
+                .findFirstByProducto_IdProductoAndPrincipalTrueOrderByOrdenAsc(12L))
+                .thenReturn(Optional.empty());
+
+        CarritoDTO resultado =
+                carritoService.agregarProducto(1L, 12L, 2);
 
         assertEquals(4, item.getCantidad());
+        assertEquals(4, resultado.getCantidadTotal());
+
         verify(carritoItemRepository).save(item);
+
+        verify(carritoItemRepository)
+                .findByCarrito_IdCarrito(10L);
     }
 
     @Test
@@ -152,9 +165,8 @@ class CarritoServiceTest {
         when(carritoRepository.findByUsuario_IdUsuario(1L))
                 .thenReturn(Optional.of(carrito));
 
-        when(carritoItemRepository
-                .findByCarrito_IdCarritoAndProducto_IdProducto(10L, 12L))
-                .thenReturn(Optional.empty());
+        when(carritoItemRepository.findByCarrito_IdCarrito(10L))
+                .thenReturn(List.of());
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -201,20 +213,23 @@ class CarritoServiceTest {
         when(carritoRepository.findByUsuario_IdUsuario(1L))
                 .thenReturn(Optional.of(carrito));
 
-        when(carritoItemRepository
-                .findByCarrito_IdCarritoAndProducto_IdProducto(10L, 12L))
-                .thenReturn(Optional.of(item));
-
-        when(productoRepository.findById(12L))
-                .thenReturn(Optional.of(producto));
-
         when(carritoItemRepository.findByCarrito_IdCarrito(10L))
-                .thenReturn(List.of());
+                .thenReturn(List.of(item));
 
-        carritoService.cambiarCantidad(1L, 12L, 3);
+        when(imagenRepository
+                .findFirstByProducto_IdProductoAndPrincipalTrueOrderByOrdenAsc(12L))
+                .thenReturn(Optional.empty());
+
+        CarritoDTO resultado =
+                carritoService.cambiarCantidad(1L, 12L, 3);
 
         assertEquals(3, item.getCantidad());
+        assertEquals(3, resultado.getCantidadTotal());
+
         verify(carritoItemRepository).save(item);
+
+        verify(carritoItemRepository)
+                .findByCarrito_IdCarrito(10L);
     }
 
     @Test
