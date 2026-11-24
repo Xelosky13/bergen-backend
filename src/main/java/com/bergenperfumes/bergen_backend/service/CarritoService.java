@@ -59,25 +59,40 @@ public class CarritoService {
     }
 
     // Agregar producto
+    
     @Transactional
     public CarritoDTO agregarProducto(
             Long idUsuario,
             Long idProducto,
             Integer cantidad
     ) {
+        long inicio = System.nanoTime();
+
         log.info("Agregando producto {} al carrito", idProducto);
 
         validarCantidad(cantidad);
 
         Producto producto = buscarProductoDisponible(idProducto);
 
+        long despuesProducto = System.nanoTime();
+
         Carrito carrito = obtenerOCrearCarrito(idUsuario);
 
-        CarritoItem item = carritoItemRepository
-                .findByCarrito_IdCarritoAndProducto_IdProducto(
-                        carrito.getIdCarrito(),
-                        idProducto
+        long despuesCarrito = System.nanoTime();
+
+        List<CarritoItem> items = new java.util.ArrayList<>(
+                carritoItemRepository.findByCarrito_IdCarrito(
+                        carrito.getIdCarrito()
                 )
+        );
+
+        CarritoItem item = items.stream()
+                .filter(actual ->
+                        actual.getProducto()
+                                .getIdProducto()
+                                .equals(idProducto)
+                )
+                .findFirst()
                 .orElse(null);
 
         int cantidadActual = item != null
@@ -92,6 +107,7 @@ public class CarritoService {
             item = new CarritoItem();
             item.setCarrito(carrito);
             item.setProducto(producto);
+            items.add(item);
         }
 
         item.setCantidad((int) cantidadFinal);
@@ -100,28 +116,60 @@ public class CarritoService {
 
         actualizarFecha(carrito);
 
-        return convertirADTO(carrito);
+        long despuesGuardado = System.nanoTime();
+
+        CarritoDTO resultado = convertirADTO(carrito, items);
+
+        long fin = System.nanoTime();
+
+        log.info(
+                "RENDIMIENTO AGREGAR | " +
+                "Buscar producto: {} ms | " +
+                "Buscar carrito: {} ms | " +
+                "Consultar items y guardar: {} ms | " +
+                "Construir DTO: {} ms | " +
+                "TOTAL SERVICIO: {} ms",
+                (despuesProducto - inicio) / 1_000_000,
+                (despuesCarrito - despuesProducto) / 1_000_000,
+                (despuesGuardado - despuesCarrito) / 1_000_000,
+                (fin - despuesGuardado) / 1_000_000,
+                (fin - inicio) / 1_000_000
+        );
+
+        return resultado;
     }
 
-    // Modificar cantidad
+    
     @Transactional
     public CarritoDTO cambiarCantidad(
             Long idUsuario,
             Long idProducto,
             Integer cantidad
     ) {
+        long inicio = System.nanoTime();
+
         log.info("Modificando cantidad del producto {}", idProducto);
 
         validarCantidad(cantidad);
 
         Carrito carrito = buscarCarrito(idUsuario);
 
-        CarritoItem item = buscarItem(
-                carrito.getIdCarrito(),
-                idProducto
-        );
+        long despuesCarrito = System.nanoTime();
 
-        Producto producto = buscarProductoDisponible(idProducto);
+        List<CarritoItem> items = carritoItemRepository
+                .findByCarrito_IdCarrito(carrito.getIdCarrito());
+
+        CarritoItem item = buscarItemEnLista(items, idProducto);
+
+        Producto producto = item.getProducto();
+
+        if (!Boolean.TRUE.equals(producto.getActivo())) {
+            throw new IllegalArgumentException(
+                    "El producto no está disponible"
+            );
+        }
+
+        long despuesConsultas = System.nanoTime();
 
         validarStock(producto, cantidad);
 
@@ -131,8 +179,29 @@ public class CarritoService {
 
         actualizarFecha(carrito);
 
-        return convertirADTO(carrito);
+        long despuesGuardado = System.nanoTime();
+
+        CarritoDTO resultado = convertirADTO(carrito, items);
+
+        long fin = System.nanoTime();
+
+        log.info(
+                "RENDIMIENTO CARRITO OPTIMIZADO | " +
+                "Buscar carrito: {} ms | " +
+                "Consultar items: {} ms | " +
+                "Guardar: {} ms | " +
+                "Construir DTO: {} ms | " +
+                "TOTAL SERVICIO: {} ms",
+                (despuesCarrito - inicio) / 1_000_000,
+                (despuesConsultas - despuesCarrito) / 1_000_000,
+                (despuesGuardado - despuesConsultas) / 1_000_000,
+                (fin - despuesGuardado) / 1_000_000,
+                (fin - inicio) / 1_000_000
+        );
+
+        return resultado;
     }
+
 
     // Eliminar producto
     @Transactional
@@ -249,6 +318,26 @@ public class CarritoService {
                 );
     }
 
+
+    private CarritoItem buscarItemEnLista(
+            List<CarritoItem> items,
+            Long idProducto
+    ) {
+        return items.stream()
+                .filter(item ->
+                        item.getProducto()
+                                .getIdProducto()
+                                .equals(idProducto)
+                )
+                .findFirst()
+                .orElseThrow(() ->
+                        new NotFoundException(
+                                "El producto no existe en el carrito: "
+                                        + idProducto
+                        )
+                );
+    }
+
     // Validaciones de negocio
     private void validarCantidad(Integer cantidad) {
 
@@ -285,12 +374,18 @@ public class CarritoService {
     // Convertir carrito a DTO
     private CarritoDTO convertirADTO(Carrito carrito) {
 
+        long inicio = System.nanoTime();
+
         List<CarritoItem> items = carritoItemRepository
                 .findByCarrito_IdCarrito(carrito.getIdCarrito());
+
+        long despuesItems = System.nanoTime();
 
         List<CarritoItemDTO> itemsDTO = items.stream()
                 .map(this::convertirItemADTO)
                 .toList();
+
+        long despuesConversion = System.nanoTime();
 
         int cantidadTotal = itemsDTO.stream()
                 .mapToInt(CarritoItemDTO::getCantidad)
@@ -300,6 +395,21 @@ public class CarritoService {
                 .map(CarritoItemDTO::getSubtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        long fin = System.nanoTime();
+
+        log.info(
+                "RENDIMIENTO DTO | Cantidad items: {} | " +
+                "Consultar items: {} ms | " +
+                "Convertir items e imágenes: {} ms | " +
+                "Calcular totales: {} ms | " +
+                "TOTAL DTO: {} ms",
+                items.size(),
+                (despuesItems - inicio) / 1_000_000,
+                (despuesConversion - despuesItems) / 1_000_000,
+                (fin - despuesConversion) / 1_000_000,
+                (fin - inicio) / 1_000_000
+        );
+
         return new CarritoDTO(
                 carrito.getIdCarrito(),
                 itemsDTO,
@@ -308,6 +418,50 @@ public class CarritoService {
                 subtotal
         );
     }
+
+
+    private CarritoDTO convertirADTO(
+            Carrito carrito,
+            List<CarritoItem> items
+    ) {
+        long inicio = System.nanoTime();
+
+        List<CarritoItemDTO> itemsDTO = items.stream()
+                .map(this::convertirItemADTO)
+                .toList();
+
+        long despuesConversion = System.nanoTime();
+
+        int cantidadTotal = itemsDTO.stream()
+                .mapToInt(CarritoItemDTO::getCantidad)
+                .sum();
+
+        BigDecimal subtotal = itemsDTO.stream()
+                .map(CarritoItemDTO::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        long fin = System.nanoTime();
+
+        log.info(
+                "RENDIMIENTO DTO OPTIMIZADO | Cantidad items: {} | " +
+                "Convertir items e imágenes: {} ms | " +
+                "Calcular totales: {} ms | " +
+                "TOTAL DTO: {} ms",
+                items.size(),
+                (despuesConversion - inicio) / 1_000_000,
+                (fin - despuesConversion) / 1_000_000,
+                (fin - inicio) / 1_000_000
+        );
+
+        return new CarritoDTO(
+                carrito.getIdCarrito(),
+                itemsDTO,
+                cantidadTotal,
+                subtotal,
+                subtotal
+        );
+    }
+
 
     // Convertir ítem a DTO
     private CarritoItemDTO convertirItemADTO(CarritoItem item) {

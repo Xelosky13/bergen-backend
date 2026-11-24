@@ -1,0 +1,5 @@
+com\bergenperfumes\bergen_backend\BergenBackendApplicationTests.class
+com\bergenperfumes\bergen_backend\controller\ProductoControllerTest.class
+com\bergenperfumes\bergen_backend\service\AutenticacionServiceTest.class
+com\bergenperfumes\bergen_backend\service\CarritoServiceTest.class
+com\bergenperfumes\bergen_backend\service\ProductoServiceTest.class

@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/carrito")
@@ -42,14 +45,28 @@ public class CarritoController {
     }
 
     // Agregar un producto al carrito
-    @PostMapping("/productos/{idProducto}")
-    public ResponseEntity<CarritoDTO> agregarProducto(
-            @PathVariable Long idProducto,
-            @Valid @RequestBody CarritoCantidadDTO dto
-    ) {
+        @PostMapping("/productos/{idProducto}")
+        public ResponseEntity<CarritoDTO> agregarProducto(
+                @PathVariable Long idProducto,
+                @Valid @RequestBody CarritoCantidadDTO dto,
+                @RequestHeader(
+                        value = "X-Usuario-Esperado",
+                        required = false
+                ) Long idUsuarioEsperado
+        ) {
 
         Long idUsuario =
                 servicioUsuarioAutenticado.obtenerIdUsuario();
+
+        if (
+                idUsuarioEsperado != null &&
+                !idUsuario.equals(idUsuarioEsperado)
+        ) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "La sesión del cliente ha cambiado."
+                );
+        }
 
         CarritoDTO carrito = carritoService.agregarProducto(
                 idUsuario,
@@ -58,7 +75,7 @@ public class CarritoController {
         );
 
         return ResponseEntity.ok(carrito);
-    }
+        }
 
     // Modificar la cantidad de un producto
     @PutMapping("/productos/{idProducto}")

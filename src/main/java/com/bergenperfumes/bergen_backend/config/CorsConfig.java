@@ -19,7 +19,8 @@ public class CorsConfig {
 
         // Frontend autorizado
         config.setAllowedOrigins(List.of(
-                "http://localhost:5173"
+                "http://localhost:5173",
+                "http://localhost:8080"
         ));
 
         // Permitir cookies de sesión
@@ -39,9 +40,9 @@ public class CorsConfig {
         config.setAllowedHeaders(List.of(
                 "Content-Type",
                 "X-XSRF-TOKEN",
-                "X-CSRF-TOKEN"
+                "X-CSRF-TOKEN",
+                "X-Usuario-Esperado"
         ));
-
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
 

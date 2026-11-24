@@ -1,0 +1,26 @@
+# Archivos de compilación
+target/
+
+# Control de versiones
+.git
+.gitignore
+
+# Configuraciones del IDE
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+
+# Variables de entorno y credenciales
+.env
+.env.*
+**/application-local.yml
+**/application-local.properties
+
+# Documentación
+HELP.md
+README.md
+
+# Logs
+*.log
