@@ -9,13 +9,21 @@ import org.springframework.data.jpa.repository.EntityGraph;
 
 import com.bergenperfumes.bergen_backend.model.CarritoItem;
 
-public interface CarritoItemRepository extends JpaRepository<CarritoItem, Long> {
+public interface CarritoItemRepository
+        extends JpaRepository<CarritoItem, Long> {
+
+    @EntityGraph(attributePaths = {
+        "producto",
+        "producto.marca"
+    })
+    List<CarritoItem> findByCarrito_IdCarrito(
+        Long idCarrito
+    );
 
     @EntityGraph(attributePaths = {"producto"})
-    List<CarritoItem> findByCarrito_IdCarrito(Long idCarrito);
-
-    Optional<CarritoItem> findByCarrito_IdCarritoAndProducto_IdProducto(
-        Long idCarrito,
-        Long idProducto
-    );
+    Optional<CarritoItem>
+        findByCarrito_IdCarritoAndProducto_IdProducto(
+            Long idCarrito,
+            Long idProducto
+        );
 }
