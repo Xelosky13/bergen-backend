@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/autenticacion")
+@RequestMapping("/api/v2/autenticacion")
 @RequiredArgsConstructor
 public class AutenticacionController {
 

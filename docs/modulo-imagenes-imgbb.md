@@ -8,13 +8,13 @@ El administrador sube la imagen de un perfume desde React. Spring Boot la valida
 
 ```
 React (FormularioProducto)
-  │ 1. POST /api/productos/imagenes/upload   (multipart, campo "imagen")
+  │ 1. POST /api/v2/productos/imagenes/upload   (multipart, campo "imagen")
   ▼
 ImagenUploadController ──► ImgBBService ──► POST https://api.imgbb.com/1/upload?key=*** 
   │ 2. { "url": "https://i.ibb.co/..." }        (clave leída de IMGBB_API_KEY)
   ▼
-React muestra vista previa y guarda el producto (POST/PUT /api/productos)
-  │ 3. POST /api/productos/{id}/imagen-principal  { "url": "https://i.ibb.co/..." }
+React muestra vista previa y guarda el producto (POST/PUT /api/v2/productos)
+  │ 3. POST /api/v2/productos/{id}/imagen-principal  { "url": "https://i.ibb.co/..." }
   ▼
 ImagenProductoService ──► tabla imagen (principal = true) ──► Neon
 ```
@@ -34,9 +34,9 @@ ImagenProductoService ──► tabla imagen (principal = true) ──► Neon
 
 ## Endpoints
 
-Los dos endpoints están bajo `/api/productos/**`, por lo que la regla actual de `SecurityConfig` (`POST /api/productos/** → hasRole("ADMIN")`) ya los protege. Requieren sesión de administrador y token CSRF (cabecera `X-XSRF-TOKEN`).
+Los dos endpoints están bajo `/api/v2/productos/**`, por lo que la regla actual de `SecurityConfig` (`POST /api/v2/productos/** → hasRole("ADMIN")`) ya los protege. Requieren sesión de administrador y token CSRF (cabecera `X-XSRF-TOKEN`).
 
-### `POST /api/productos/imagenes/upload`
+### `POST /api/v2/productos/imagenes/upload`
 
 Solicitud `multipart/form-data` con el campo `imagen`.
 
@@ -67,13 +67,13 @@ Respuesta `200`:
 | 502 | ImgBB rechazó la imagen o no respondió | `ImgBB no pudo procesar la imagen` / `No fue posible conectar con el servicio de imágenes` |
 | 502 | Falta `IMGBB_API_KEY` en el servidor | `El servicio de imágenes no está configurado` |
 
-### `POST /api/productos/{id}/imagen-principal`
+### `POST /api/v2/productos/{id}/imagen-principal`
 
 ```json
 { "url": "https://i.ibb.co/abc123/polo-blue.png", "textoAlternativo": "Frasco de Polo Blue" }
 ```
 
-`textoAlternativo` es opcional; si se omite se usa el nombre del producto. Respuesta `200`: el `ProductoDTO` actualizado (el mismo de `GET /api/productos/{id}`), con `imagenPrincipal` ya apuntando a la nueva URL.
+`textoAlternativo` es opcional; si se omite se usa el nombre del producto. Respuesta `200`: el `ProductoDTO` actualizado (el mismo de `GET /api/v2/productos/{id}`), con `imagenPrincipal` ya apuntando a la nueva URL.
 
 | Estado | Causa |
 |---|---|
@@ -126,7 +126,7 @@ Ejecutar (requiere JDK 21):
 powershell -ExecutionPolicy Bypass -File .\docs\pruebas\probar-flujo-imagenes.ps1
 ```
 
-Con `-IdProducto <id>` también asocia la imagen al producto (pide confirmación, porque modifica la base compartida) y comprueba con `GET /api/productos/{id}` que quedó guardada.
+Con `-IdProducto <id>` también asocia la imagen al producto (pide confirmación, porque modifica la base compartida) y comprueba con `GET /api/v2/productos/{id}` que quedó guardada.
 
 Resultado obtenido el 24-11-2026: todas las comprobaciones pasaron. La imagen se subió a `https://i.ibb.co/...` en alrededor de 1 segundo, y el archivo de 1,2 MB se rechazó con HTTP 500 (ver pendiente 2). La asociación real a un producto no se ejecutó, para no modificar productos del catálogo.
 
@@ -134,8 +134,8 @@ Resultado obtenido el 24-11-2026: todas las comprobaciones pasaron. La imagen se
 
 1. **Configurar `IMGBB_API_KEY`** como variable privada en Render (y en el `.env` local de quien levante el backend).
 2. **Límite de subida:** si se desea permitir imágenes de más de 1 MB, agregar `spring.servlet.multipart.max-file-size` en `application.yaml` y ajustar `ImgBBService.TAMANO_MAXIMO_BYTES`. Hoy, un archivo mayor a 1 MB que llegue al backend sin pasar por la validación de React responde 500 (lo intercepta `GlobalExceptionHandler`); se puede agregar un manejador de `MaxUploadSizeExceededException` que responda 400.
-3. **Endpoints de marcas y categorías** (`GET`), necesarios para las listas del formulario de productos. Hoy no existen y `anyRequest().denyAll()` bloquearía cualquier ruta nueva fuera de `/api/productos`.
-4. **Listado administrativo con productos inactivos:** `GET /api/productos` solo devuelve activos, por lo que un producto desactivado no se puede volver a ver ni reactivar desde el panel.
-5. **Rol VENDEDOR:** cuando exista, mantener `POST/PUT/DELETE /api/productos/**` solo para ADMIN (ya es así) y permitirle el ingreso a las rutas de consulta del panel.
+3. **Endpoints de marcas y categorías** (`GET`), necesarios para las listas del formulario de productos. Hoy no existen y `anyRequest().denyAll()` bloquearía cualquier ruta nueva fuera de `/api/v2/productos`.
+4. **Listado administrativo con productos inactivos:** `GET /api/v2/productos` solo devuelve activos, por lo que un producto desactivado no se puede volver a ver ni reactivar desde el panel.
+5. **Rol VENDEDOR:** cuando exista, mantener `POST/PUT/DELETE /api/v2/productos/**` solo para ADMIN (ya es así) y permitirle el ingreso a las rutas de consulta del panel.
 6. **Sesión entre Vercel y Render:** en producción, `*.vercel.app` y `*.onrender.com` son sitios distintos. Para que la cookie de sesión y el CSRF funcionen (también en Safari, que bloquea cookies de terceros), se recomienda un *rewrite* en `vercel.json` que envíe `/api/*` al backend de Render, de modo que el navegador vea un solo dominio. La alternativa es configurar la cookie con `SameSite=None; Secure` y agregar la URL de Vercel en `CorsConfig`.
 7. **Credenciales de Neon versionadas:** `src/main/resources/application.yaml` contiene el usuario y la contraseña de la base de datos y está en GitHub. Se recomienda cambiar la contraseña en Neon y leerla desde variables de entorno (`${DB_URL}`, `${DB_USER}`, `${DB_PASSWORD}`) antes del despliegue en Render.

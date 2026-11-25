@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 @RestController
-@RequestMapping("/api/carrito")
+@RequestMapping("/api/v2/carrito")
 @RequiredArgsConstructor
 public class CarritoController {
 
