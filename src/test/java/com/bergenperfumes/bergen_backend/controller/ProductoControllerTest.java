@@ -67,7 +67,7 @@ class ProductoControllerTest {
         when(productoService.listarProductos())
                 .thenReturn(List.of(productoDTO));
 
-        mockMvc.perform(get("/api/productos"))
+        mockMvc.perform(get("/api/v2/productos"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombre").value("Polo Blue"))
                 .andExpect(jsonPath("$[0].precio").value(64000));
@@ -82,7 +82,7 @@ class ProductoControllerTest {
         when(productoService.buscarPorId(1L))
                 .thenReturn(productoDTO);
 
-        mockMvc.perform(get("/api/productos/1"))
+        mockMvc.perform(get("/api/v2/productos/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idProducto").value(1))
                 .andExpect(jsonPath("$.nombre").value("Polo Blue"));
@@ -99,7 +99,7 @@ class ProductoControllerTest {
                         new NotFoundException("Producto no encontrado: 999")
                 );
 
-        mockMvc.perform(get("/api/productos/999"))
+        mockMvc.perform(get("/api/v2/productos/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensaje")
@@ -123,12 +123,12 @@ class ProductoControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/productos")
+        mockMvc.perform(post("/api/v2/productos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(
-                        "Location", "/api/productos/1"))
+                        "Location", "/api/v2/productos/1"))
                 .andExpect(jsonPath("$.nombre").value("Polo Blue"));
 
         verify(productoService).crearProducto(any(ProductoDTO.class));
@@ -148,7 +148,7 @@ class ProductoControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/productos")
+        mockMvc.perform(post("/api/v2/productos")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isBadRequest());
@@ -175,7 +175,7 @@ class ProductoControllerTest {
                 }
                 """;
 
-        mockMvc.perform(put("/api/productos/1")
+        mockMvc.perform(put("/api/v2/productos/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
@@ -189,7 +189,7 @@ class ProductoControllerTest {
     @Test
     void eliminarProducto_debeRetornar204() throws Exception {
 
-        mockMvc.perform(delete("/api/productos/1"))
+        mockMvc.perform(delete("/api/v2/productos/1"))
                 .andExpect(status().isNoContent());
 
         verify(productoService).eliminarProducto(1L);
