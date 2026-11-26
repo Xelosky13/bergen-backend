@@ -4,6 +4,8 @@
 
 ## Resumen
 
+La integración del panel en React está documentada en el repositorio del frontend: `docs/admin-productos.md` (rama `feat/admin-productos` de `bergen-perfumes-react`).
+
 El administrador sube la imagen de un perfume desde React. Spring Boot la valida, la envía a ImgBB y guarda la URL devuelta en la tabla `imagen` existente como imagen principal del producto. La clave de ImgBB solo existe en el servidor.
 
 ```
@@ -130,6 +132,8 @@ Con `-IdProducto <id>` también asocia la imagen al producto (pide confirmación
 
 Resultado obtenido el 24-11-2026: todas las comprobaciones pasaron. La imagen se subió a `https://i.ibb.co/...` en alrededor de 1 segundo, y el archivo de 1,2 MB se rechazó con HTTP 500 (ver pendiente 2). La asociación real a un producto no se ejecutó, para no modificar productos del catálogo.
 
+Prueba en navegador del 26-11-2026 (panel React + backend local + Neon): se creó el producto de prueba `Perfume Prueba ImgBB` (id 13) con imagen. Las llamadas fueron `upload` (200), `POST /api/productos` (201) e `imagen-principal` (200), y `GET /api/productos/13` devolvió `imagenPrincipal` con la URL de ImgBB. También se probó la edición (solo `PUT`, sin volver a subir la imagen) y la desactivación. El producto 13 quedó con `activo = false`. En el listado se detectó que la ruta de imagen de "Good Girl - Carolina Herrera" en Neon (`Good Girl de Carolina Herrera..png`) no coincide con el archivo real (`.webp`). Se corrige editando el producto desde el panel y subiendo una imagen nueva.
+
 ## Pendientes para el líder técnico
 
 1. **Configurar `IMGBB_API_KEY`** como variable privada en Render (y en el `.env` local de quien levante el backend).
@@ -137,5 +141,5 @@ Resultado obtenido el 24-11-2026: todas las comprobaciones pasaron. La imagen se
 3. **Endpoints de marcas y categorías** (`GET`), necesarios para las listas del formulario de productos. Hoy no existen y `anyRequest().denyAll()` bloquearía cualquier ruta nueva fuera de `/api/productos`.
 4. **Listado administrativo con productos inactivos:** `GET /api/productos` solo devuelve activos, por lo que un producto desactivado no se puede volver a ver ni reactivar desde el panel.
 5. **Rol VENDEDOR:** cuando exista, mantener `POST/PUT/DELETE /api/productos/**` solo para ADMIN (ya es así) y permitirle el ingreso a las rutas de consulta del panel.
-6. **Sesión entre Vercel y Render:** en producción, `*.vercel.app` y `*.onrender.com` son sitios distintos. Para que la cookie de sesión y el CSRF funcionen (también en Safari, que bloquea cookies de terceros), se recomienda un *rewrite* en `vercel.json` que envíe `/api/*` al backend de Render, de modo que el navegador vea un solo dominio. La alternativa es configurar la cookie con `SameSite=None; Secure` y agregar la URL de Vercel en `CorsConfig`.
+6. **Límite de nginx en el frontend:** el frontend se despliega con nginx como proxy de `/api/` (así navegador, cookie de sesión y CSRF trabajan en un solo dominio). `nginx.conf` no define `client_max_body_size`, cuyo valor por defecto es 1 MB, por lo que una imagen cercana a 1 MB sería rechazada con 413 antes de llegar a Spring. Agregar `client_max_body_size 2m;` en `location /api/`.
 7. **Credenciales de Neon versionadas:** `src/main/resources/application.yaml` contiene el usuario y la contraseña de la base de datos y está en GitHub. Se recomienda cambiar la contraseña en Neon y leerla desde variables de entorno (`${DB_URL}`, `${DB_USER}`, `${DB_PASSWORD}`) antes del despliegue en Render.
