@@ -12,7 +12,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class CrearPedidoDTO {
 
-    @NotNull(message = "La dirección es obligatoria")
     @Min(value = 1, message = "La dirección no es válida")
     private Long idDireccion;
 
