@@ -16,7 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/productos")
+@RequestMapping("/api/v2/productos")
 @RequiredArgsConstructor
 public class ProductoController {
 
@@ -26,7 +26,7 @@ public class ProductoController {
     @GetMapping
     public ResponseEntity<List<ProductoDTO>> listarProductos() {
 
-        log.info("GET /api/productos");
+        log.info("GET /api/v2/productos");
 
         return ResponseEntity.ok(
                 productoService.listarProductos()
@@ -37,7 +37,7 @@ public class ProductoController {
     @GetMapping("/destacados")
     public ResponseEntity<List<ProductoDTO>> listarDestacados() {
 
-        log.info("GET /api/productos/destacados");
+        log.info("GET /api/v2/productos/destacados");
 
         return ResponseEntity.ok(
                 productoService.listarDestacados()
@@ -79,12 +79,12 @@ public class ProductoController {
     public ResponseEntity<ProductoDTO> crearProducto(
         @Valid @RequestBody ProductoDTO dto) {
 
-            log.info("POST /api/productos");
+            log.info("POST /api/v2/productos");
 
             ProductoDTO creado = productoService.crearProducto(dto);
 
             return ResponseEntity
-                .created(URI.create("/api/productos/" + creado.getIdProducto()))
+                .created(URI.create("/api/v2/productos/" + creado.getIdProducto()))
                 .body(creado);
     }
 
@@ -94,7 +94,7 @@ public class ProductoController {
         @PathVariable Long id,
         @Valid @RequestBody ProductoDTO dto) {
 
-        log.info("PUT /api/productos/{}", id);
+        log.info("PUT /api/v2/productos/{}", id);
 
         return ResponseEntity.ok(
             productoService.actualizarProducto(id, dto)
@@ -106,7 +106,7 @@ public class ProductoController {
     public ResponseEntity<Void> eliminarProducto(
             @PathVariable Long id) {
 
-        log.info("DELETE /api/productos/{}", id);
+        log.info("DELETE /api/v2/productos/{}", id);
 
         productoService.eliminarProducto(id);
 

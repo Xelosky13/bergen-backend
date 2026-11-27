@@ -52,54 +52,56 @@ public class SecurityConfig {
                 // Catálogo público: solo consultas
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/productos",
-                    "/api/productos/**"
+                    "/api/v2/productos",
+                    "/api/v2/productos/**"
                 ).permitAll()
 
-                // Registro público
+                // Registro e inicio de sesión públicos
                 .requestMatchers(
                     HttpMethod.POST,
-                    "/api/autenticacion/registro",
-                    "/api/autenticacion/login"
+                    "/api/v2/autenticacion/registro",
+                    "/api/v2/autenticacion/login"
                 ).permitAll()
 
                 // Consulta de token CSRF
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/autenticacion/csrf"
+                    "/api/v2/autenticacion/csrf"
                 ).permitAll()
 
                 // Administración de productos
                 .requestMatchers(
                     HttpMethod.POST,
-                    "/api/productos",
-                    "/api/productos/**"
+                    "/api/v2/productos",
+                    "/api/v2/productos/**"
                 ).hasRole("ADMIN")
 
                 .requestMatchers(
                     HttpMethod.PUT,
-                    "/api/productos/**"
+                    "/api/v2/productos/**"
                 ).hasRole("ADMIN")
 
                 .requestMatchers(
                     HttpMethod.DELETE,
-                    "/api/productos/**"
+                    "/api/v2/productos/**"
                 ).hasRole("ADMIN")
 
                 // Carrito: requiere autenticación
                 .requestMatchers(
-                    "/api/carrito",
-                    "/api/carrito/**"
+                    "/api/v2/carrito",
+                    "/api/v2/carrito/**"
                 ).authenticated()
 
+                // Consulta de sesión
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/autenticacion/sesion"
+                    "/api/v2/autenticacion/sesion"
                 ).authenticated()
 
+                // Cierre de sesión
                 .requestMatchers(
                     HttpMethod.POST,
-                    "/api/autenticacion/logout"
+                    "/api/v2/autenticacion/logout"
                 ).authenticated()
 
                 // Otros endpoints todavía no habilitados

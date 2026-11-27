@@ -30,11 +30,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 // Endpoints de imágenes de productos.
-// Se ubican bajo /api/productos para quedar cubiertos por la regla
-// existente de SecurityConfig: POST /api/productos/** requiere rol ADMIN.
+// Se ubican bajo /api/v2/productos para quedar cubiertos por la regla
+// existente de SecurityConfig: POST /api/v2/productos/** requiere rol ADMIN.
 @Slf4j
 @RestController
-@RequestMapping("/api/productos")
+@RequestMapping("/api/v2/productos")
 @RequiredArgsConstructor
 public class ImagenUploadController {
 
@@ -49,7 +49,7 @@ public class ImagenUploadController {
     public ResponseEntity<ImagenSubidaDTO> subirImagen(
             @RequestParam("imagen") MultipartFile imagen) {
 
-        log.info("POST /api/productos/imagenes/upload");
+        log.info("POST /api/v2/productos/imagenes/upload");
 
         return ResponseEntity.ok(
                 imgBBService.subirImagen(imagen)
@@ -62,7 +62,7 @@ public class ImagenUploadController {
             @PathVariable Long id,
             @Valid @RequestBody ImagenProductoDTO dto) {
 
-        log.info("POST /api/productos/{}/imagen-principal", id);
+        log.info("POST /api/v2/productos/{}/imagen-principal", id);
 
         return ResponseEntity.ok(
                 imagenProductoService.asignarImagenPrincipal(id, dto)

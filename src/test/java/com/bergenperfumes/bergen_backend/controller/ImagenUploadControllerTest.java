@@ -60,7 +60,7 @@ class ImagenUploadControllerTest {
         when(imgBBService.subirImagen(any()))
                 .thenReturn(new ImagenSubidaDTO(URL_IMGBB));
 
-        mockMvc.perform(multipart("/api/productos/imagenes/upload").file(archivo))
+        mockMvc.perform(multipart("/api/v2/productos/imagenes/upload").file(archivo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.url").value(URL_IMGBB));
     }
@@ -72,7 +72,7 @@ class ImagenUploadControllerTest {
                 .thenThrow(new IllegalArgumentException(
                         "Formato no permitido. Usa JPG, PNG o WEBP"));
 
-        mockMvc.perform(multipart("/api/productos/imagenes/upload").file(archivo))
+        mockMvc.perform(multipart("/api/v2/productos/imagenes/upload").file(archivo))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje")
                         .value("Formato no permitido. Usa JPG, PNG o WEBP"));
@@ -81,7 +81,7 @@ class ImagenUploadControllerTest {
     @Test
     void subirImagen_sinArchivo_devuelve400() throws Exception {
 
-        mockMvc.perform(multipart("/api/productos/imagenes/upload"))
+        mockMvc.perform(multipart("/api/v2/productos/imagenes/upload"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("Debes seleccionar una imagen"));
 
@@ -94,7 +94,7 @@ class ImagenUploadControllerTest {
         when(imgBBService.subirImagen(any()))
                 .thenThrow(new ServicioImagenException("ImgBB no pudo procesar la imagen"));
 
-        mockMvc.perform(multipart("/api/productos/imagenes/upload").file(archivo))
+        mockMvc.perform(multipart("/api/v2/productos/imagenes/upload").file(archivo))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.mensaje").value("ImgBB no pudo procesar la imagen"));
     }
@@ -110,7 +110,7 @@ class ImagenUploadControllerTest {
         when(imagenProductoService.asignarImagenPrincipal(eq(1L), any()))
                 .thenReturn(producto);
 
-        mockMvc.perform(post("/api/productos/1/imagen-principal")
+        mockMvc.perform(post("/api/v2/productos/1/imagen-principal")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"" + URL_IMGBB + "\"}"))
                 .andExpect(status().isOk())
@@ -121,7 +121,7 @@ class ImagenUploadControllerTest {
     @Test
     void asignarImagenPrincipal_urlVacia_devuelve400() throws Exception {
 
-        mockMvc.perform(post("/api/productos/1/imagen-principal")
+        mockMvc.perform(post("/api/v2/productos/1/imagen-principal")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"\"}"))
                 .andExpect(status().isBadRequest())
@@ -136,7 +136,7 @@ class ImagenUploadControllerTest {
         when(imagenProductoService.asignarImagenPrincipal(eq(99L), any()))
                 .thenThrow(new NotFoundException("Producto no encontrado: 99"));
 
-        mockMvc.perform(post("/api/productos/99/imagen-principal")
+        mockMvc.perform(post("/api/v2/productos/99/imagen-principal")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"" + URL_IMGBB + "\"}"))
                 .andExpect(status().isNotFound());
