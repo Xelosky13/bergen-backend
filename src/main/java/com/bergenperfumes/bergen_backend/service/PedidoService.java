@@ -12,13 +12,13 @@ import com.bergenperfumes.bergen_backend.repository.CarritoRepository;
 import com.bergenperfumes.bergen_backend.repository.CarritoItemRepository;
 import com.bergenperfumes.bergen_backend.repository.ProductoRepository;
 import com.bergenperfumes.bergen_backend.model.Carrito;
+import com.bergenperfumes.bergen_backend.dto.pedido.CrearPedidoDTO;
 import com.bergenperfumes.bergen_backend.dto.pedido.DetallePedidoDTO;
 import com.bergenperfumes.bergen_backend.dto.pedido.PedidoDTO;
 import com.bergenperfumes.bergen_backend.exception.NotFoundException;
 import java.util.List;
 import com.bergenperfumes.bergen_backend.model.CarritoItem;
 import com.bergenperfumes.bergen_backend.model.DetallePedido;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.bergenperfumes.bergen_backend.model.Direccion;
@@ -30,6 +30,7 @@ import com.bergenperfumes.bergen_backend.model.Estado;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -56,6 +57,60 @@ public class PedidoService {
     // Gestionar los bloqueos durante la creación de pedidos
     @PersistenceContext
     private EntityManager entityManager;
+    
+
+    // Crear un pedido a partir del carrito del usuario
+    @Transactional 
+    public PedidoDTO crearPedido(Long idUsuario, CrearPedidoDTO dto) {
+
+        // Obtener el carrito y sus productos
+        Carrito carrito = buscarCarrito(idUsuario);
+        List<CarritoItem> items = obtenerItemsCarrito(carrito);
+
+        // Validar los datos del pedido
+        MetodoPago metodoPago = validarMetodoPago(dto.getIdMetodoPago());
+        MetodoEnvio metodoEnvio = validarMetodoEnvio(dto.getIdMetodoEnvio());
+        Direccion direccion = validarDireccion(dto.getIdDireccion(), idUsuario, metodoEnvio);
+        Estado estado = obtenerEstadoInicial("PENDIENTE_PAGO");
+
+        // Validar disponibilidad y calcular el subtotal
+        validarProductosCarrito(items);
+        BigDecimal subtotal = calcularSubtotalPedido(items);
+
+        // Registrar el pedido y sus detalles
+        Pedido pedido = guardarPedido(
+                carrito, estado, direccion, metodoPago, metodoEnvio, subtotal
+        );
+
+        List<DetallePedido> detalles = guardarDetallesPedido(pedido, items);
+
+        // Actualizar el inventario y vaciar el carrito
+        descontarStock(items);
+        vaciarCarrito(carrito, items);
+
+        return convertirPedidoADTO(pedido, detalles);
+    }
+
+
+    // Obtener el historial de pedidos del usuario
+    @Transactional(readOnly = true)
+    public List<PedidoDTO> obtenerPedidosUsuario(Long idUsuario) {
+
+        List<Pedido> pedidos = pedidoRepository
+                .findByUsuario_IdUsuarioOrderByFechaCreacionDesc(idUsuario);
+
+        List<PedidoDTO> pedidosDTO = new ArrayList<>();
+
+        for (Pedido pedido : pedidos) {
+            List<DetallePedido> detalles = detallePedidoRepository
+                    .findByPedido_IdPedido(pedido.getIdPedido());
+
+            pedidosDTO.add(convertirPedidoADTO(pedido, detalles));
+        }
+
+        return pedidosDTO;
+    }
+
     // Buscar y bloquear el carrito durante la creación del pedido
     private Carrito buscarCarrito(Long idUsuario) {
         Carrito carrito = carritoRepository.findByUsuario_IdUsuario(idUsuario)
@@ -259,8 +314,18 @@ public class PedidoService {
         return dto;
     }
 
-    // Validar que la dirección esté activa y pertenezca al usuario
-    private Direccion validarDireccion(Long idDireccion, Long idUsuario) {
+    // Validar la dirección según el método de envío seleccionado
+    private Direccion validarDireccion(Long idDireccion, Long idUsuario, MetodoEnvio metodoEnvio) {
+
+        if ("Retiro en tienda".equalsIgnoreCase(metodoEnvio.getNombre())) {
+            return null;
+        }
+
+        if (idDireccion == null) {
+            throw new IllegalArgumentException(
+                    "La dirección es obligatoria para el despacho a domicilio"
+            );
+        }
 
         return direccionRepository
                 .findByIdDireccionAndUsuario_IdUsuarioAndActivaTrue(
