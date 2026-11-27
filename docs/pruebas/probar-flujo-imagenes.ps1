@@ -21,7 +21,7 @@
 param(
     [string]$Imagen = "",
     [long]$IdProducto = 0,
-    [string]$Api = "http://localhost:8081/api",
+    [string]$Api = "http://localhost:8081/api/v2",
     [switch]$SinLogin
 )
 
