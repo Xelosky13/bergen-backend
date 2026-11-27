@@ -857,4 +857,55 @@ class PedidoServiceTest {
         verify(pedidoRepository).findById(999L);
         verifyNoInteractions(detallePedidoRepository);
     }
+
+    // Verificar que la creación del pedido se interrumpa si falla el registro de sus detalles
+    @Test
+    void crearPedidoConFalloAlGuardarDetallesLanzaExcepcion() {
+
+        when(carritoRepository.findByUsuario_IdUsuario(1L))
+                .thenReturn(Optional.of(carrito));
+
+        when(carritoItemRepository.findByCarrito_IdCarrito(10L))
+                .thenReturn(new ArrayList<>(List.of(item)));
+
+        when(metodoPagoRepository.findByIdMetodoPagoAndActivoTrue(1L))
+                .thenReturn(Optional.of(metodoPago));
+
+        when(metodoEnvioRepository.findByIdMetodoEnvioAndActivoTrue(1L))
+                .thenReturn(Optional.of(metodoEnvio));
+
+        when(direccionRepository
+                .findByIdDireccionAndUsuario_IdUsuarioAndActivaTrue(1L, 1L))
+                .thenReturn(Optional.of(direccion));
+
+        when(estadoRepository.findByNombreIgnoreCase("PENDIENTE_PAGO"))
+                .thenReturn(Optional.of(estado));
+
+        when(pedidoRepository.save(any(Pedido.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Simular un fallo al guardar los detalles del pedido
+        when(detallePedidoRepository.saveAll(any()))
+                .thenThrow(new RuntimeException("Error al guardar los detalles"));
+
+        RuntimeException excepcion = assertThrows(
+                RuntimeException.class,
+                () -> pedidoService.crearPedido(1L, dto)
+        );
+
+        assertEquals(
+                "Error al guardar los detalles",
+                excepcion.getMessage()
+        );
+
+        // Verificar que no se modifique el stock ni se vacíe el carrito
+        assertEquals(5, producto.getStock());
+
+        verify(pedidoRepository).save(any(Pedido.class));
+        verify(detallePedidoRepository).saveAll(any());
+        verify(productoRepository, never()).save(any());
+        verify(carritoItemRepository, never()).deleteAll(any());
+        verify(carritoRepository, never()).save(any());
+    }
+
 }       
