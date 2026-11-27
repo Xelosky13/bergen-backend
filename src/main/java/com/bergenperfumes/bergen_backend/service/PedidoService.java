@@ -111,6 +111,56 @@ public class PedidoService {
         return pedidosDTO;
     }
 
+    // Obtener un pedido específico del usuario
+    @Transactional(readOnly = true)
+    public PedidoDTO obtenerPedidoUsuario(Long idPedido, Long idUsuario) {
+
+        Pedido pedido = pedidoRepository
+                .findByIdPedidoAndUsuario_IdUsuario(idPedido, idUsuario)
+                .orElseThrow(() -> new NotFoundException(
+                        "Pedido no encontrado"
+                ));
+
+        List<DetallePedido> detalles = detallePedidoRepository
+                .findByPedido_IdPedido(pedido.getIdPedido());
+
+        return convertirPedidoADTO(pedido, detalles);
+    }
+
+    // Obtener todos los pedidos para el vendedor
+    @Transactional(readOnly = true)
+    public List<PedidoDTO> obtenerPedidosVendedor() {
+
+        List<Pedido> pedidos = pedidoRepository
+                .findAllByOrderByFechaCreacionDesc();
+
+        List<PedidoDTO> pedidosDTO = new ArrayList<>();
+
+        for (Pedido pedido : pedidos) {
+            List<DetallePedido> detalles = detallePedidoRepository
+                    .findByPedido_IdPedido(pedido.getIdPedido());
+
+            pedidosDTO.add(convertirPedidoADTO(pedido, detalles));
+        }
+
+        return pedidosDTO;
+    }
+
+    // Obtener un pedido específico para el vendedor
+    @Transactional(readOnly = true)
+    public PedidoDTO obtenerPedidoVendedor(Long idPedido) {
+
+        Pedido pedido = pedidoRepository.findById(idPedido)
+                .orElseThrow(() -> new NotFoundException(
+                        "Pedido no encontrado"
+                ));
+
+        List<DetallePedido> detalles = detallePedidoRepository
+                .findByPedido_IdPedido(pedido.getIdPedido());
+
+        return convertirPedidoADTO(pedido, detalles);
+    }
+
     // Buscar y bloquear el carrito durante la creación del pedido
     private Carrito buscarCarrito(Long idUsuario) {
         Carrito carrito = carritoRepository.findByUsuario_IdUsuario(idUsuario)
