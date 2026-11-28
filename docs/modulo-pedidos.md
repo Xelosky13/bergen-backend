@@ -1,4 +1,4 @@
-# Módulo de gestión de pedidos
+﻿# Módulo de gestión de pedidos
 
 **Rama:** `feat/backend-pedidos` · **Contrato:** v2.0
 
@@ -72,9 +72,10 @@ aunque posteriormente cambie el precio del producto.
 | `dto/pedido/CrearPedidoDTO.java` | Datos requeridos para generar un pedido |
 | `dto/pedido/PedidoDTO.java` | Respuesta con información general y detalles del pedido |
 | `dto/pedido/DetallePedidoDTO.java` | Información individual de los productos del pedido |
-| `test/.../service/PedidoServiceTest.java` | 18 pruebas unitarias de lógica de negocio |
+| `test/.../service/PedidoServiceTest.java` | 19 pruebas unitarias de lógica de negocio |
 | `test/.../controller/PedidoControllerTest.java` | 6 pruebas unitarias del controlador del cliente |
 | `test/.../controller/OrdenVendedorControllerTest.java` | 4 pruebas unitarias del controlador del vendedor |
+| `test/.../service/PedidoServiceIntegrationTest.java` | 3 pruebas de integración con PostgreSQL local |
 
 ## Arquitectura del módulo
 
@@ -323,7 +324,7 @@ de las pruebas de integración.
 ### Gestión de transacciones
 
 El método crearPedido de PedidoService utiliza la anotación
-@Transactional de Spring Boot para ejecutar las operaciones
+@Transactional de Spring Framework para ejecutar las operaciones
 de creación del pedido dentro de una misma transacción.
 
 Las operaciones incluidas son:
@@ -334,9 +335,6 @@ Las operaciones incluidas son:
 4. Eliminar los productos del carrito.
 5. Actualizar la fecha de modificación del carrito.
 
-Si ocurre una excepción no comprobada durante estas operaciones,
-Spring debe revertir los cambios realizados dentro de la
-transacción mediante rollback.
 
 El objetivo es evitar pedidos incompletos, descuentos de stock
 incorrectos o carritos vaciados cuando la compra no se completa.
@@ -363,8 +361,6 @@ interbloqueos entre transacciones concurrentes.
 El stock se valida antes de guardar el pedido y se descuenta
 dentro de la misma transacción.
 
-Esta implementación no requiere modificar los repositorios
-existentes de otros integrantes.
 
 ### Transacciones de consulta
 
@@ -372,22 +368,29 @@ Los métodos de consulta de pedidos utilizan la anotación
 @Transactional(readOnly = true), debido a que solamente
 recuperan información y no necesitan modificar registros.
 
+
 ### Alcance de la verificación
 
 Las pruebas unitarias comprueban las llamadas al mecanismo
 de bloqueo, las validaciones de stock y las operaciones
 realizadas por el servicio.
 
-Sin embargo, las pruebas con Mockito no permiten comprobar
-el comportamiento real de los bloqueos ni del rollback
-en PostgreSQL.
+Las pruebas de integración realizadas sobre PostgreSQL local
+mediante Docker permitieron verificar:
 
-Estas comprobaciones quedan pendientes de pruebas de
-integración en una base de datos aislada.
+- La persistencia del pedido y sus detalles.
+- El descuento correcto del stock.
+- El vaciado del carrito después de una compra exitosa.
+- La reversión de la transacción ante un fallo intencional
+  durante el vaciado del carrito.
 
-También se debe verificar la compatibilidad del mecanismo
-de bloqueo con las operaciones de otros módulos que
-modifiquen el carrito o el stock.
+La prueba de rollback confirmó que no quedaron pedidos ni
+detalles registrados, que el stock conservó su valor original
+y que los productos permanecieron en el carrito.
+
+Queda pendiente verificar el comportamiento real de los bloqueos
+ante compras simultáneas y su compatibilidad con las operaciones
+de otros módulos que modifiquen el carrito o el stock.
 
 ## Pruebas automatizadas
 
@@ -410,6 +413,7 @@ en el proyecto.
 | Cálculo con precio de oferta | Aprobado |
 | Despacho sin dirección | Aprobado |
 | Retiro en tienda sin dirección | Aprobado |
+| Fallo al guardar los detalles del pedido | Aprobado |
 | Historial de pedidos del cliente | Aprobado |
 | Historial vacío | Aprobado |
 | Consulta de pedido propio | Aprobado |
@@ -454,19 +458,17 @@ Fecha de ejecución: 27-11-2026.
 
 | Archivo | Pruebas | Fallos | Errores | Omitidas |
 |---|---:|---:|---:|---:|
-| PedidoServiceTest | 18 | 0 | 0 | 0 |
+| PedidoServiceTest | 19 | 0 | 0 | 0 |
 | PedidoControllerTest | 6 | 0 | 0 | 0 |
 | OrdenVendedorControllerTest | 4 | 0 | 0 | 0 |
-| Total | 28 | 0 | 0 | 0 |
+| Total | 29 | 0 | 0 | 0 |
 
 Resultado de Maven:
 
 ```text
-Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 29, Failures: 0, Errors: 0, Skipped: 0
 
 BUILD SUCCESS
-
-Total time: 8.470 s
 ```
 
 El 100 % de las pruebas unitarias planificadas fue aprobado.
@@ -474,37 +476,171 @@ El 100 % de las pruebas unitarias planificadas fue aprobado.
 Las pruebas utilizan dependencias simuladas, por lo que no
 generan pedidos reales ni modifican registros en Neon.
 
-Durante la ejecución se presentaron advertencias relacionadas
-con la carga dinámica del agente de Mockito. Estas advertencias
-no afectaron los resultados de las pruebas.
 
-No se modificó el pom.xml ni las dependencias existentes.
-
-Los resultados no representan una medición de cobertura total
-del código ni sustituyen las pruebas de integración.
 
 ## Pruebas de integración
 
-Las pruebas de integración deberán realizarse en un entorno
-controlado, utilizando una base de datos de pruebas aislada.
+Las pruebas de integración fueron implementadas en
+PedidoServiceIntegrationTest.java utilizando SpringBootTest,
+JUnit 5, JdbcTemplate y PostgreSQL 17 mediante Docker.
 
-| Caso de prueba | Resultado esperado | Estado |
-|---|---|---|
-| Creación real de un pedido | Pedido y detalles almacenados correctamente | Pendiente |
-| Descuento de stock | Stock actualizado según las cantidades compradas | Pendiente |
-| Vaciado del carrito | Carrito vacío después de generar el pedido | Pendiente |
-| Rollback ante un error | Ningún cambio parcial en la base de datos | Pendiente |
-| Compras simultáneas | Evitar ventas superiores al stock disponible | Pendiente |
-| Consulta de pedidos propios | Acceso permitido al propietario | Pendiente |
-| Consulta de pedidos ajenos | Acceso rechazado | Pendiente |
-| Acceso sin autenticación | Solicitud rechazada | Pendiente |
-| Acceso del cliente a rutas del vendedor | Solicitud rechazada | Pendiente |
-| Acceso del vendedor a sus endpoints | Consulta permitida | Pendiente |
-| Retiro en tienda sin dirección | Pedido generado correctamente | Pendiente |
+### Entorno de pruebas
+
+Se utilizó una base de datos local y aislada para evitar
+modificar los registros de la base de datos compartida de Neon.
+
+| Configuración | Valor |
+|---|---|
+| Motor de base de datos | PostgreSQL 17 |
+| Contenedor Docker | bergen-postgres-test |
+| Servidor | 127.0.0.1 |
+| Puerto | 5433 |
+| Base de datos | bergen_pedidos_test |
+| Usuario | bergen_test |
+
+La contraseña se obtiene mediante la variable de entorno
+BERGEN_TEST_DB_PASSWORD.
+
+### Configuración del entorno
+
+Requiere JDK 21 y Docker en ejecución.
+
+Desde PowerShell, crear el contenedor de pruebas:
+
+```powershell
+docker run --name bergen-postgres-test -e POSTGRES_USER=bergen_test -e POSTGRES_PASSWORD=bergen_test_local -e POSTGRES_DB=bergen_pedidos_test -p 127.0.0.1:5433:5432 -d postgres:17
+```
+
+La contraseña del ejemplo corresponde exclusivamente al
+entorno local desechable de pruebas.
+
+Si el contenedor ya existe y se encuentra detenido:
+
+```powershell
+docker start bergen-postgres-test
+```
+
+Verificar la disponibilidad de PostgreSQL:
+
+```powershell
+docker exec bergen-postgres-test pg_isready -U bergen_test -d bergen_pedidos_test
+```
+
+### Ejecución de pruebas de integración
+
+Configurar la variable de entorno:
+
+```powershell
+$env:BERGEN_TEST_DB_PASSWORD = "bergen_test_local"
+```
+
+Ejecutar las pruebas desde la carpeta raíz del backend:
+
+```powershell
+.\mvnw.cmd test "-Dtest=PedidoServiceIntegrationTest" "-Dpedidos.integration=true"
+```
+
+Las pruebas requieren activación explícita mediante la propiedad
+pedidos.integration=true.
+
+Se utiliza una configuración exclusiva para las pruebas,
+sin modificar application.yaml ni pom.xml.
+
+La configuración create-drop permite crear y eliminar el
+esquema de pruebas automáticamente.
+
+Por este motivo, estas pruebas deben ejecutarse exclusivamente
+sobre una base de datos local y desechable.
+
+### Casos de prueba implementados
+
+| Caso evaluado | Resultado |
+|---|---|
+| Verificación de conexión a PostgreSQL local | Aprobado |
+| Creación exitosa y persistencia del pedido | Aprobado |
+| Rollback ante un fallo durante el vaciado del carrito | Aprobado |
+
+### Verificación de una compra exitosa
+
+Se utilizaron datos de prueba con un producto cuyo precio
+unitario era de $49.990, stock inicial de 5 unidades y una
+cantidad solicitada de 2 unidades.
+
+| Elemento verificado | Resultado |
+|---|---|
+| Pedidos registrados | 1 |
+| Detalles registrados | 1 |
+| Stock inicial | 5 |
+| Stock final | 3 |
+| Total del pedido | $99.980 |
+| Productos restantes en el carrito | 0 |
+| Estado del pedido | PENDIENTE_PAGO |
+
+### Verificación del rollback
+
+Para comprobar la reversión de una transacción se creó un
+trigger de prueba en PostgreSQL que provoca intencionalmente
+una excepción al eliminar los productos del carrito.
+
+Después del fallo se verificó directamente el estado de
+los registros en la base de datos.
+
+| Elemento verificado | Resultado |
+|---|---|
+| Pedidos registrados | 0 |
+| Detalles registrados | 0 |
+| Stock inicial | 5 |
+| Stock después del fallo | 5 |
+| Cantidad conservada en el carrito | 2 |
+
+Los resultados confirman que la transacción fue revertida
+correctamente y que no quedaron cambios parciales en la
+base de datos.
+
+El trigger y su función se eliminan después de cada prueba.
+
+### Resultados obtenidos
+
+Fecha de ejecución: 27-11-2026.
+
+```text
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+
+BUILD SUCCESS
+
+Total time: 14.669 s
+```
+
+El mensaje "Fallo intencional al vaciar el carrito" corresponde
+al escenario controlado utilizado para comprobar el rollback
+y no representa un fallo de las pruebas.
+
+
+### Pruebas de integración pendientes
+
+| Caso de prueba | Estado |
+|---|---|
+| Compras simultáneas sobre un mismo producto | Pendiente |
+| Consulta de pedidos propios mediante HTTP real | Pendiente |
+| Consulta de pedidos ajenos mediante HTTP real | Pendiente |
+| Acceso sin autenticación | Pendiente |
+| Acceso del cliente a rutas del vendedor | Pendiente |
+| Acceso autorizado del vendedor a sus endpoints | Pendiente |
+| Integración con React y pruebas mediante Postman | Pendiente |
 
 No se realizaron pruebas de escritura sobre la base de datos
-compartida de Neon, para evitar afectar los registros utilizados
-por otros integrantes del proyecto.
+compartida de Neon.
+
+### Resumen general de pruebas
+
+| Tipo de prueba | Aprobadas | Fallos | Errores |
+|---|---:|---:|---:|
+| Pruebas unitarias | 29 | 0 | 0 |
+| Pruebas de integración | 3 | 0 | 0 |
+| Total | 32 | 0 | 0 |
+
+Las 32 pruebas fueron aprobadas en ejecuciones separadas
+de Maven.
 
 ## Pendientes para el líder técnico
 
@@ -531,30 +667,43 @@ por otros integrantes del proyecto.
    del cliente y el panel del vendedor con los endpoints
    documentados, manteniendo las sesiones, cookies y protección CSRF.
 
-7. **Pruebas de integración:** coordinar un entorno aislado para
-   comprobar la persistencia, el rollback, las compras simultáneas
-   y los permisos reales de acceso.
+7. **Pruebas de integración:** la persistencia, el descuento de
+   stock, el vaciado del carrito y el rollback fueron verificados
+   correctamente sobre PostgreSQL local mediante Docker.
+
+   Queda pendiente comprobar las compras simultáneas, los
+   permisos reales de acceso y el funcionamiento de los endpoints
+   mediante Postman, una vez integrada la configuración de seguridad.
 
 8. **Integración de módulos:** verificar la compatibilidad de los
    bloqueos utilizados con las operaciones de otros módulos
    que modifican el carrito o el stock.
 
+
 ## Estado de la implementación
 
-- 15 archivos Java incorporados.
+- 16 archivos Java incorporados.
 - 6 repositorios.
 - 3 DTO.
 - 1 servicio.
 - 2 controladores.
 - 5 endpoints implementados.
 - 3 archivos de pruebas unitarias.
-- 28 pruebas aprobadas, sin fallos ni errores.
+- 1 archivo de pruebas de integración.
+- 29 pruebas unitarias aprobadas.
+- 3 pruebas de integración aprobadas.
+- 32 pruebas totales aprobadas, sin fallos ni errores.
+- Persistencia verificada sobre PostgreSQL local.
+- Rollback transaccional verificado.
 - Documentación técnica del módulo.
 
-No se modificaron archivos existentes ni configuraciones
-compartidas del proyecto.
+No se modificaron archivos existentes de otros módulos
+ni configuraciones compartidas del proyecto.
 
-La implementación del módulo y sus pruebas unitarias están
-completadas según el plan de desarrollo. La validación integral
-del funcionamiento queda pendiente de la integración con los
-demás componentes del sistema.
+La implementación del módulo de pedidos, sus pruebas unitarias
+y las pruebas de integración transaccional se encuentran
+completadas.
+
+Queda pendiente la validación de compras simultáneas,
+la autorización efectiva de los endpoints y la integración
+con los demás componentes del sistema.
