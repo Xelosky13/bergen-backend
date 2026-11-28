@@ -216,7 +216,7 @@ class PedidoServiceIntegrationTest {
                 DROP FUNCTION IF EXISTS provocar_fallo_carrito()
                 """);
     }
-    
+
     // Verificar que un fallo al vaciar el carrito revierta toda la transacción
     @Test
     void crearPedidoConFalloRevierteTransaccion() {

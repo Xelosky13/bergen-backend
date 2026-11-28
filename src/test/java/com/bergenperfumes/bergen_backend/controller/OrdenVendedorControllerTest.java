@@ -55,7 +55,7 @@ class OrdenVendedorControllerTest {
         pedidoDTO.setCostoEnvio(new BigDecimal("3990"));
         pedidoDTO.setTotal(new BigDecimal("103970"));
         pedidoDTO.setDetalles(List.of());
- 
+
     }
 
     // GET  Consultar todos los pedidos

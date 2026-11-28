@@ -194,7 +194,7 @@ class PedidoServiceTest {
         verify(detallePedidoRepository, never()).saveAll(any());
         verify(productoRepository, never()).save(any());
         verify(carritoItemRepository, never()).deleteAll(any());
-    }  
+    }
 
     // Verificar que no se pueda crear un pedido con un producto inactivo
     @Test
@@ -280,7 +280,7 @@ class PedidoServiceTest {
         verify(detallePedidoRepository, never()).saveAll(any());
         verify(productoRepository, never()).save(any());
         verify(carritoItemRepository, never()).deleteAll(any());
-    }  
+    }
 
     // Verificar que no se pueda crear un pedido con una dirección inválida
     @Test
@@ -614,7 +614,7 @@ class PedidoServiceTest {
         verify(pedidoRepository).save(any(Pedido.class));
         verify(carritoItemRepository).deleteAll(List.of(item));
     }
-        
+
         // Verificar que el usuario pueda consultar su historial de pedidos
     @Test
     void obtenerPedidosUsuarioRetornaHistorial() {
@@ -908,4 +908,4 @@ class PedidoServiceTest {
         verify(carritoRepository, never()).save(any());
     }
 
-}       
+}

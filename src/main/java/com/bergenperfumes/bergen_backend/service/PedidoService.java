@@ -57,10 +57,10 @@ public class PedidoService {
     // Gestionar los bloqueos durante la creación de pedidos
     @PersistenceContext
     private EntityManager entityManager;
-    
+
 
     // Crear un pedido a partir del carrito del usuario
-    @Transactional 
+    @Transactional
     public PedidoDTO crearPedido(Long idUsuario, CrearPedidoDTO dto) {
 
         // Obtener el carrito y sus productos
@@ -184,7 +184,7 @@ public class PedidoService {
         }
         items.sort(Comparator.comparing(item -> item.getProducto().getIdProducto()));
         return items;
-        
+
     }
 
     // Bloquear el producto y validar su disponibilidad
@@ -250,7 +250,7 @@ public class PedidoService {
     private BigDecimal calcularTotalPedido(BigDecimal subtotal, MetodoEnvio metodoEnvio) {
         return subtotal.add(metodoEnvio.getCosto());
     }
-    
+
     // Construir y guardar el pedido
     private Pedido guardarPedido(
             Carrito carrito,
@@ -291,7 +291,7 @@ public class PedidoService {
 
         return detallePedidoRepository.saveAll(detalles);
     }
-    
+
     // Descontar el stock de los productos comprados
     private void descontarStock(List<CarritoItem> items) {
         for (CarritoItem item : items) {
