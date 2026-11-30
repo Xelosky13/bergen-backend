@@ -198,7 +198,7 @@ public class AutenticacionService {
                         usuario.getContrasenaHash()
                 )) {
 
-            throw new IllegalArgumentException(
+            throw new CredencialInvalidaException(
                     "Correo o contraseña incorrectos"
             );
         }
