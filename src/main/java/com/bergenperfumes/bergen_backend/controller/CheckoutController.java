@@ -6,11 +6,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
+import org.springframework.web.bind.annotation.PathVariable;
+import com.bergenperfumes.bergen_backend.dto.checkout.RegionDTO;
+import com.bergenperfumes.bergen_backend.dto.checkout.ComunaDTO;
 import com.bergenperfumes.bergen_backend.dto.checkout.MetodoPagoDTO;
 import com.bergenperfumes.bergen_backend.dto.checkout.MetodoEnvioDTO;
 import com.bergenperfumes.bergen_backend.service.CheckoutService;
-
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -32,4 +33,15 @@ public class CheckoutController {
         return ResponseEntity.ok(checkoutService.obtenerMetodosEnvio());
     }
 
+    // Consultar todas las regiones disponibles
+    @GetMapping("/regiones")
+    public ResponseEntity<List<RegionDTO>> obtenerRegiones() {
+        return ResponseEntity.ok(checkoutService.obtenerRegiones());
+    }
+    
+    // Consultar las comunas de una región
+    @GetMapping("/regiones/{idRegion}/comunas")
+    public ResponseEntity<List<ComunaDTO>> obtenerComunas(@PathVariable Long idRegion) {
+        return ResponseEntity.ok(checkoutService.obtenerComunas(idRegion));
+    }
 }
