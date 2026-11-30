@@ -113,6 +113,22 @@ public class SecurityConfig {
                     "/api/v2/carrito/**"
                 ).hasRole("CLIENTE")
 
+                // Consultas complementarias del checkout: solo clientes
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v2/metodos-pago",
+                    "/api/v2/metodos-envio",
+                    "/api/v2/regiones",
+                    "/api/v2/regiones/*/comunas",
+                    "/api/v2/direcciones"
+                ).hasRole("CLIENTE")
+
+                // Registro de direcciones: solo clientes
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/v2/direcciones"
+                ).hasRole("CLIENTE")
+
                 // Creación de pedidos: solo clientes
                 .requestMatchers(
                     HttpMethod.POST,
