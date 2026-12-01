@@ -1256,3 +1256,66 @@ de compra desde React.
 Queda pendiente verificar el funcionamiento integral
 del sistema mediante solicitudes HTTP reales y comprobar
 la persistencia de los pedidos y direcciones en Neon.
+
+### Verificación HTTP real y conexión con Neon
+
+Fecha de ejecución: 30-11-2026.
+
+Se inició el backend localmente en el puerto 8081,
+utilizando la base de datos bergen_db alojada en Neon.
+
+Hibernate se ejecutó con ddl-auto: validate, sin modificar
+la estructura de la base de datos.
+
+#### Autenticación y autorización
+
+| Prueba | Esperado | Obtenido |
+|---|---:|---:|
+| Métodos de pago sin autenticación | 401 | 401 |
+| Inicio de sesión del vendedor | 200 | 200 |
+| Métodos de pago como vendedor | 403 | 403 |
+| Consulta de pedidos como vendedor | 200 | 200 |
+| Inicio de sesión del cliente | 200 | 200 |
+
+Se utilizaron sesiones HTTP independientes para ambos usuarios
+y el mecanismo existente de protección CSRF.
+
+#### Endpoints complementarios
+
+| Endpoint | Código HTTP | Resultado |
+|---|---:|---|
+| GET /api/v2/metodos-pago | 200 | 3 métodos activos |
+| GET /api/v2/metodos-envio | 200 | 3 métodos activos |
+| GET /api/v2/regiones | 200 | 16 regiones |
+| GET /api/v2/regiones/13/comunas | 200 | 2 comunas |
+| GET /api/v2/direcciones | 200 | Lista inicialmente vacía |
+| POST /api/v2/direcciones | 201 | Dirección registrada |
+
+#### Verificación de persistencia
+
+Con autorización del equipo se registró una dirección
+ficticia mediante el endpoint POST /api/v2/direcciones.
+
+Posteriormente se consultaron las direcciones del cliente
+y se comprobó la existencia del registro directamente
+en Neon mediante una consulta SELECT.
+
+| Campo | Valor |
+|---|---|
+| id_direccion | 1 |
+| id_usuario | 6 |
+| id_comuna | 26 |
+| alias | Prueba checkout |
+| activa | true |
+
+Se verificó también la correcta codificación UTF-8
+de las respuestas JSON.
+
+Los seis endpoints complementarios fueron comprobados
+satisfactoriamente mediante solicitudes HTTP reales.
+
+No se registraron pedidos ni se modificó el stock
+durante esta etapa.
+
+Queda pendiente la integración del checkout con React
+y la verificación del proceso completo de compra.
