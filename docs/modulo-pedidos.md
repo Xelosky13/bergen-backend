@@ -707,3 +707,552 @@ completadas.
 Queda pendiente la validación de compras simultáneas,
 la autorización efectiva de los endpoints y la integración
 con los demás componentes del sistema.
+
+## Ampliación del módulo de pedidos - Contrato N.º 03
+
+Fecha de actualización: 30-11-2026.
+
+Rama: fix/integracion-pedidos.
+
+### Objetivo
+
+Complementar el módulo de pedidos con los endpoints necesarios
+para integrar el proceso de compra desde React.
+
+La ampliación permite consultar métodos de pago, métodos de envío,
+regiones, comunas y direcciones del cliente, además de registrar
+nuevas direcciones de entrega.
+
+Se mantienen la autenticación mediante sesiones HTTP, las cookies
+y la protección CSRF implementadas en el proyecto.
+
+### Componentes incorporados
+
+- CheckoutController.
+- CheckoutService.
+- RegionRepository.
+- ComunaRepository.
+- MetodoPagoDTO.
+- MetodoEnvioDTO.
+- RegionDTO.
+- ComunaDTO.
+- DireccionDTO.
+- CrearDireccionDTO.
+- CheckoutServiceTest.
+- CheckoutControllerTest.
+- CheckoutSecurityTest.
+
+También se ampliaron los repositorios MetodoPagoRepository,
+MetodoEnvioRepository y DireccionRepository.
+
+Se actualizaron las reglas de SecurityConfig con autorización
+del equipo, exclusivamente para habilitar los nuevos endpoints
+del checkout al rol CLIENTE.
+
+No se modificó la estructura de la base de datos ni se
+incorporaron nuevas dependencias al proyecto.
+
+### Endpoints complementarios del checkout
+
+| Método | Ruta | Rol | Respuesta exitosa |
+|---|---|---|---|
+| GET | /api/v2/metodos-pago | CLIENTE | 200 OK |
+| GET | /api/v2/metodos-envio | CLIENTE | 200 OK |
+| GET | /api/v2/regiones | CLIENTE | 200 OK |
+| GET | /api/v2/regiones/{idRegion}/comunas | CLIENTE | 200 OK |
+| GET | /api/v2/direcciones | CLIENTE | 200 OK |
+| POST | /api/v2/direcciones | CLIENTE | 201 Created |
+
+Todos los endpoints requieren una sesión autenticada con
+el rol CLIENTE.
+
+El registro de direcciones requiere además un token CSRF válido.
+
+### Consultar métodos de pago
+
+GET /api/v2/metodos-pago
+
+Devuelve los métodos de pago activos, ordenados por su
+identificador.
+
+No requiere parámetros ni cuerpo de solicitud.
+
+Respuesta HTTP 200 OK:
+
+```json
+[
+    {
+        "idMetodoPago": 1,
+        "nombre": "Tarjeta de débito",
+        "descripcion": "Pago con tarjeta de débito"
+    },
+    {
+        "idMetodoPago": 2,
+        "nombre": "Tarjeta de crédito",
+        "descripcion": "Pago con tarjeta de crédito"
+    },
+    {
+        "idMetodoPago": 3,
+        "nombre": "Transferencia bancaria",
+        "descripcion": "Pago mediante transferencia"
+    }
+]
+```
+
+El frontend debe utilizar el identificador del método
+seleccionado al momento de crear el pedido.
+
+No se realiza ningún cobro real ni se solicitan datos
+bancarios al cliente.
+
+
+### Consultar métodos de envío
+
+GET /api/v2/metodos-envio
+
+Devuelve los métodos de envío activos, ordenados por su
+identificador, incluyendo el costo y el plazo estimado
+de entrega.
+
+No requiere parámetros ni cuerpo de solicitud.
+
+Respuesta HTTP 200 OK:
+
+```json
+[
+    {
+        "idMetodoEnvio": 1,
+        "nombre": "Despacho estándar",
+        "descripcion": "Entrega a domicilio",
+        "costo": 3990,
+        "plazoEstimadoDias": 5
+    },
+    {
+        "idMetodoEnvio": 2,
+        "nombre": "Despacho express",
+        "descripcion": "Entrega prioritaria a domicilio",
+        "costo": 6990,
+        "plazoEstimadoDias": 2
+    },
+    {
+        "idMetodoEnvio": 3,
+        "nombre": "Retiro en tienda",
+        "descripcion": "Retiro presencial sin costo",
+        "costo": 0,
+        "plazoEstimadoDias": 1
+    }
+]
+```
+
+Cuando el cliente selecciona un despacho a domicilio,
+debe proporcionar una dirección válida.
+
+Para el retiro en tienda no se requiere una dirección.
+
+El frontend debe consultar los métodos disponibles mediante
+la API, sin utilizar identificadores ni costos fijos.
+
+El backend es responsable de calcular el costo definitivo
+del envío y el total del pedido.
+
+Los ejemplos JSON son ilustrativos. Los valores definitivos
+se obtienen de los registros activos de la base de datos.
+
+### Consultar regiones
+
+GET /api/v2/regiones
+
+Devuelve las regiones disponibles en la base de datos,
+ordenadas alfabéticamente por nombre.
+
+No requiere parámetros ni cuerpo de solicitud.
+
+Respuesta HTTP 200 OK:
+
+```json
+[
+    {
+        "idRegion": 1,
+        "nombre": "Metropolitana"
+    }
+]
+```
+
+El frontend debe utilizar esta información para mostrar
+las regiones disponibles en el formulario de dirección.
+
+
+### Consultar comunas de una región
+
+GET /api/v2/regiones/{idRegion}/comunas
+
+Devuelve las comunas asociadas a la región seleccionada,
+ordenadas alfabéticamente por nombre.
+
+Parámetro de ruta:
+
+- idRegion: identificador de la región seleccionada.
+
+Ejemplo de solicitud:
+
+GET /api/v2/regiones/1/comunas
+
+Respuesta HTTP 200 OK:
+
+```json
+[
+    {
+        "idComuna": 1,
+        "nombre": "Maipú",
+        "idRegion": 1
+    }
+]
+```
+
+Si la región existe, pero no tiene comunas asociadas,
+se devuelve una lista vacía.
+
+Si la región no existe, se devuelve HTTP 404 Not Found:
+
+```json
+{
+    "status": 404,
+    "mensaje": "Región no encontrada"
+}
+```
+
+El frontend debe actualizar las comunas disponibles
+cada vez que el cliente seleccione una región diferente.
+
+Los identificadores y nombres utilizados en estos
+ejemplos son ilustrativos. Los datos definitivos
+se obtienen mediante las consultas a la API.
+
+Durante la revisión de Neon se verificó la existencia
+de 16 regiones y 32 comunas registradas.
+
+### Consultar direcciones del cliente
+
+GET /api/v2/direcciones
+
+Devuelve las direcciones activas del cliente autenticado,
+ordenadas por su identificador.
+
+El identificador del usuario se obtiene desde la sesión HTTP.
+No se recibe como parámetro de la solicitud.
+
+Respuesta HTTP 200 OK:
+
+```json
+[
+    {
+        "idDireccion": 1,
+        "idRegion": 1,
+        "nombreRegion": "Metropolitana",
+        "idComuna": 1,
+        "nombreComuna": "Maipú",
+        "alias": "Casa",
+        "calle": "Avenida Central",
+        "numero": "123",
+        "departamento": null,
+        "referencia": null,
+        "codigoPostal": null
+    }
+]
+```
+
+Si el cliente no tiene direcciones activas, se devuelve
+una lista vacía:
+
+```json
+[]
+```
+
+El frontend debe permitir seleccionar una dirección existente
+o registrar una nueva.
+
+
+### Registrar una dirección
+
+POST /api/v2/direcciones
+
+Registra una nueva dirección asociada al cliente autenticado.
+
+La solicitud requiere una sesión activa, un token CSRF válido
+y un cuerpo JSON.
+
+Content-Type: application/json
+
+Ejemplo de solicitud:
+
+```json
+{
+    "idComuna": 1,
+    "alias": "Casa",
+    "calle": "Avenida Central",
+    "numero": "123",
+    "departamento": null,
+    "referencia": null,
+    "codigoPostal": null
+}
+```
+
+#### Validaciones de entrada
+
+| Campo | Obligatorio | Validación |
+|---|---|---|
+| idComuna | Sí | Identificador mayor que cero |
+| alias | No | Máximo 50 caracteres |
+| calle | Sí | Máximo 150 caracteres |
+| numero | Sí | Máximo 20 caracteres |
+| departamento | No | Máximo 50 caracteres |
+| referencia | No | Máximo 255 caracteres |
+| codigoPostal | No | Máximo 15 caracteres |
+
+La comuna debe existir en la base de datos.
+
+La región se obtiene mediante la comuna seleccionada.
+El usuario se obtiene desde la sesión autenticada.
+
+La dirección se registra como activa.
+
+Respuesta HTTP 201 Created:
+
+```json
+{
+    "idDireccion": 1,
+    "idRegion": 1,
+    "nombreRegion": "Metropolitana",
+    "idComuna": 1,
+    "nombreComuna": "Maipú",
+    "alias": "Casa",
+    "calle": "Avenida Central",
+    "numero": "123",
+    "departamento": null,
+    "referencia": null,
+    "codigoPostal": null
+}
+```
+
+El frontend debe utilizar el identificador de la dirección
+devuelta por el backend para crear el pedido.
+
+No se permite registrar direcciones en nombre de otros
+usuarios mediante este endpoint.
+
+Los datos utilizados en los ejemplos son ilustrativos.
+
+### Seguridad y autorización
+
+Los endpoints complementarios del checkout están restringidos
+a usuarios autenticados con el rol CLIENTE.
+
+La autorización se realiza mediante SecurityConfig,
+manteniendo el sistema de sesiones HTTP existente.
+
+| Operación | CLIENTE | ADMIN | VENDEDOR |
+|---|---|---|---|
+| Consultar métodos de pago | Permitido | Denegado | Denegado |
+| Consultar métodos de envío | Permitido | Denegado | Denegado |
+| Consultar regiones | Permitido | Denegado | Denegado |
+| Consultar comunas | Permitido | Denegado | Denegado |
+| Consultar direcciones | Permitido | Denegado | Denegado |
+| Registrar direcciones | Permitido | Denegado | Denegado |
+
+El frontend debe incluir credentials: "include" en las
+solicitudes para mantener la sesión HTTP.
+
+Las solicitudes POST deben incluir el encabezado X-XSRF-TOKEN
+con un token CSRF válido, utilizando el mecanismo de
+autenticación existente.
+
+No se implementó JWT ni un sistema de autenticación adicional.
+
+
+### Manejo de errores
+
+| Código HTTP | Situación |
+|---|---|
+| 400 Bad Request | Datos de dirección inválidos |
+| 401 Unauthorized | Usuario sin autenticación, con CSRF válido cuando corresponda |
+| 403 Forbidden | Usuario sin permisos o token CSRF ausente o inválido |
+| 404 Not Found | Región, comuna o usuario inexistente |
+| 500 Internal Server Error | Error interno no controlado |
+
+Ejemplo de respuesta ante una región inexistente:
+
+```json
+{
+    "status": 404,
+    "mensaje": "Región no encontrada"
+}
+```
+
+Ejemplo de respuesta ante una comuna inexistente:
+
+```json
+{
+    "status": 404,
+    "mensaje": "Comuna no encontrada"
+}
+```
+
+Los errores del servicio y las validaciones se gestionan
+mediante GlobalExceptionHandler.
+
+Las solicitudes rechazadas por los filtros de Spring Security
+no necesariamente incluyen un cuerpo JSON.
+
+El frontend debe mostrar mensajes adecuados según el código
+HTTP recibido, sin depender exclusivamente del contenido
+de la respuesta.
+
+Las reglas de autorización y protección CSRF fueron verificadas
+mediante pruebas automatizadas con los filtros reales de
+Spring Security y sesiones simuladas.
+
+Queda pendiente verificar el flujo completo de autenticación
+y obtención del token CSRF desde React.
+
+### Pruebas automatizadas del checkout
+
+Fecha de ejecución: 30-11-2026.
+
+Se incorporaron tres archivos de pruebas para verificar
+el funcionamiento de los nuevos endpoints del checkout.
+
+#### CheckoutServiceTest
+
+Se realizaron 9 pruebas unitarias utilizando JUnit y Mockito.
+
+Casos verificados:
+
+- Consulta de métodos de pago.
+- Consulta de métodos de envío.
+- Consulta de regiones.
+- Consulta de comunas.
+- Consulta de comunas con región inexistente.
+- Consulta de direcciones del cliente.
+- Registro correcto de una dirección.
+- Registro con comuna inexistente.
+- Registro con usuario inexistente.
+
+#### CheckoutControllerTest
+
+Se realizaron 8 pruebas utilizando MockMvc y Mockito.
+
+Se verificaron las respuestas HTTP, la estructura JSON,
+las validaciones de entrada y la utilización del
+identificador del cliente autenticado.
+
+#### CheckoutSecurityTest
+
+Se realizaron 22 pruebas utilizando MockMvc y los
+filtros reales de Spring Security.
+
+Se verificaron los siguientes escenarios:
+
+- Acceso autorizado para el rol CLIENTE.
+- Acceso denegado para el rol ADMIN.
+- Acceso denegado para el rol VENDEDOR.
+- Solicitudes sin autenticación.
+- Registro de direcciones sin token CSRF.
+- Registro de direcciones con token CSRF inválido.
+- Registro de direcciones con token CSRF válido.
+
+Las pruebas utilizaron sesiones y servicios simulados,
+sin modificar la configuración original de seguridad
+durante su ejecución.
+
+
+### Comandos de ejecución
+
+```powershell
+.\mvnw.cmd "-Dtest=CheckoutServiceTest" test
+.\mvnw.cmd "-Dtest=CheckoutControllerTest" test
+.\mvnw.cmd "-Dtest=CheckoutSecurityTest" test
+```
+
+### Resultados obtenidos
+
+| Archivo de pruebas | Aprobadas | Fallos | Errores |
+|---|---:|---:|---:|
+| CheckoutServiceTest | 9 | 0 | 0 |
+| CheckoutControllerTest | 8 | 0 | 0 |
+| CheckoutSecurityTest | 22 | 0 | 0 |
+| Total | 39 | 0 | 0 |
+
+Todas las pruebas finalizaron con BUILD SUCCESS.
+
+No se realizaron operaciones de escritura sobre Neon
+durante estas pruebas.
+
+### Resumen acumulado del módulo
+
+| Etapa | Pruebas aprobadas |
+|---|---:|
+| Módulo original de pedidos | 29 |
+| Integración transaccional con PostgreSQL local | 3 |
+| Ampliación del checkout | 39 |
+| Total acumulado | 71 |
+
+Los resultados corresponden a ejecuciones realizadas
+en diferentes etapas del desarrollo.
+
+Queda pendiente la verificación integral del proceso
+de compra desde React, utilizando sesiones reales
+y la base de datos compartida de Neon.
+
+### Actualización de pendientes del módulo original
+
+Durante el desarrollo del Contrato N.º 03 se revisaron
+los pendientes registrados en la implementación original
+del módulo de pedidos.
+
+| Pendiente original | Estado actual |
+|---|---|
+| Autorización de endpoints de pedidos | Configurada |
+| Incorporación del rol VENDEDOR | Completado |
+| Existencia del estado PENDIENTE_PAGO | Verificado en Neon |
+| Métodos de pago y envío activos | Verificado en Neon |
+| Endpoints complementarios del checkout | Implementados |
+| Seguridad de los endpoints del checkout | Verificada mediante pruebas automatizadas |
+| Integración con React | En desarrollo |
+| Compras simultáneas | Pendiente |
+| Política de cancelación de pedidos | Pendiente de definición |
+| Compatibilidad entre operaciones concurrentes de otros módulos | Pendiente de verificación |
+| Pruebas HTTP reales y persistencia en Neon | Pendiente |
+
+Los endpoints de consulta general de pedidos permiten
+el acceso a los roles ADMIN y VENDEDOR.
+
+Los endpoints de creación de pedidos, historial propio
+y operaciones complementarias del checkout están
+restringidos al rol CLIENTE.
+
+
+### Estado de la ampliación del backend
+
+- 13 archivos Java nuevos.
+- 3 repositorios existentes ampliados.
+- 2 repositorios nuevos.
+- 6 DTO nuevos.
+- 1 servicio nuevo.
+- 1 controlador nuevo.
+- 6 endpoints complementarios implementados.
+- 3 archivos nuevos de pruebas automatizadas.
+- 39 pruebas nuevas aprobadas.
+- 71 pruebas aprobadas acumuladas entre ambas etapas.
+- Autorización y protección CSRF verificadas para el checkout.
+- Documentación técnica actualizada.
+
+No se incorporaron nuevas dependencias ni se modificó
+la estructura de la base de datos.
+
+La ampliación del backend proporciona los endpoints
+necesarios para continuar la integración del proceso
+de compra desde React.
+
+Queda pendiente verificar el funcionamiento integral
+del sistema mediante solicitudes HTTP reales y comprobar
+la persistencia de los pedidos y direcciones en Neon.
