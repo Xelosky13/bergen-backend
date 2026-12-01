@@ -26,3 +26,10 @@ logging:
     org.hibernate.SQL: WARN
     org.hibernate.orm.jdbc.bind: WARN
 
+# Swagger UI: envía el token CSRF (cookie XSRF-TOKEN) en POST, PUT y DELETE
+springdoc:
+  swagger-ui:
+    csrf:
+      enabled: true
+    tags-sorter: alpha
+

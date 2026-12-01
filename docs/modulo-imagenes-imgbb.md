@@ -120,6 +120,22 @@ Ejecutar (requiere JDK 21):
 ./mvnw test -Dtest="ImgBBServiceTest,ImagenProductoServiceTest,ImagenUploadControllerTest"
 ```
 
+## Documentación Swagger (OpenAPI)
+
+La API se documenta con springdoc-openapi 3.0.3 (la línea compatible con Spring Boot 4.0).
+
+| Recurso | URL local |
+|---|---|
+| Swagger UI | `http://localhost:8081/swagger-ui.html` |
+| Especificación JSON | `http://localhost:8081/v3/api-docs` |
+
+- `config/OpenApiConfig.java` define el título, la versión y las instrucciones de autenticación.
+- `ProductoController` (grupo **Productos**) e `ImagenUploadController` (grupo **Imágenes de productos**) tienen `@Operation`, `@ApiResponse` y `@Parameter`: qué hace cada endpoint, quién puede usarlo y qué errores devuelve. Solo se agregaron anotaciones; la lógica no cambió.
+- `application.yaml` activa `springdoc.swagger-ui.csrf.enabled`, para que Swagger UI envíe la cabecera `X-XSRF-TOKEN` en `POST`, `PUT` y `DELETE`.
+- Para probar operaciones de ADMIN desde Swagger UI: `GET /api/v2/autenticacion/csrf` (crea la cookie `XSRF-TOKEN`), luego `POST /api/v2/autenticacion/login`, y después la operación.
+- Las rutas `/swagger-ui/**` y `/v3/api-docs/**` ya estaban permitidas en `SecurityConfig` (no se modificó).
+- En producción se puede desactivar con `springdoc.api-docs.enabled=false` y `springdoc.swagger-ui.enabled=false`.
+
 ## Prueba manual contra ImgBB real
 
 `docs/pruebas/probar-flujo-imagenes.ps1` recorre el flujo completo contra el backend local: rechazo sin sesión, login de ADMIN (credenciales pedidas por teclado, no se guardan), validaciones de archivo, subida real a ImgBB, verificación de que la URL es pública y de que la clave no aparece en la respuesta, rechazo de URLs externas y cierre de sesión.
